@@ -1,1 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reaction Time Lab</title>
 
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 650px;
+      margin: 60px auto;
+      padding: 20px;
+      text-align: center;
+      background: #f5f7fb;
+      color: #172033;
+    }
+
+    #target {
+      width: 100%;
+      min-height: 220px;
+      margin: 20px 0;
+      padding: 25px;
+      border: none;
+      border-radius: 16px;
+      background: #334155;
+      color: white;
+      font-size: 24px;
+      cursor: pointer;
+    }
+
+    #target.waiting { background: #9f1239; }
+    #target.ready { background: #166534; }
+
+    li { margin: 8px 0; }
+  </style>
+</head>
+
+<body>
+  <h1>Reaction Time Lab</h1>
+  <p>Wait for the box to turn green and say “Click now!” Then click.</p>
+  <p>Use the same device and input method throughout your trials.</p>
+
+  <button id="target" type="button">Click to start</button>
+  <p id="feedback" aria-live="polite">Ready for your first trial?</p>
+
+  <h2>Your results</h2>
+  <ol id="results"></ol>
+
+  <script>
+    const target = document.getElementById("target");
+    const feedback = document.getElementById("feedback");
+    const results = document.getElementById("results");
+
+    let state = "idle";
+    let timer;
+    let startTime;
+    let trial = 0;
+
+    target.addEventListener("click", function () {
+      if (state === "idle") {
+        state = "waiting";
+        target.className = "waiting";
+        target.textContent = "Wait for green...";
+        feedback.textContent = "Don't click yet.";
+
+        // Random delay between 2 and 5 seconds.
+        const delay = 2000 + Math.random() * 3000;
+
+        timer = setTimeout(function () {
+          target.className = "ready";
+          target.textContent = "Click now!";
+          startTime = performance.now();
+          state = "ready";
+        }, delay);
+
+      } else if (state === "waiting") {
+        clearTimeout(timer);
+        state = "idle";
+        target.className = "";
+        target.textContent = "Click to try again";
+        feedback.textContent = "Too early! This attempt was not scored.";
+
+      } else if (state === "ready") {
+        const reactionTime = performance.now() - startTime;
+        trial = trial + 1;
+
+        const result = document.createElement("li");
+        result.textContent =
+          "Trial " + trial + ": " + Math.round(reactionTime) + " ms";
+        results.appendChild(result);
+
+        feedback.textContent =
+          "Your reaction time: " + Math.round(reactionTime) + " milliseconds.";
+
+        state = "idle";
+        target.className = "";
+        target.textContent = "Click for another trial";
+      }
+    });
+
+    // Cancel a trial if the user switches tabs.
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden && state !== "idle") {
+        clearTimeout(timer);
+        state = "idle";
+        target.className = "";
+        target.textContent = "Click to start";
+        feedback.textContent = "Trial cancelled because you left the tab.";
+      }
+    });
+  </script>
+</body>
+</html>
