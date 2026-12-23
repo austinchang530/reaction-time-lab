@@ -15,7 +15,6 @@
       background: #f5f7fb;
       color: #172033;
     }
-
     #target {
       width: 100%;
       min-height: 220px;
@@ -28,10 +27,8 @@
       font-size: 24px;
       cursor: pointer;
     }
-
     #target.waiting { background: #9f1239; }
     #target.ready { background: #166534; }
-
     li { margin: 8px 0; }
   </style>
 </head>
@@ -51,29 +48,24 @@
     const target = document.getElementById("target");
     const feedback = document.getElementById("feedback");
     const results = document.getElementById("results");
-
     let state = "idle";
     let timer;
     let startTime;
     let trial = 0;
-
     target.addEventListener("click", function () {
       if (state === "idle") {
         state = "waiting";
         target.className = "waiting";
         target.textContent = "Wait for green...";
         feedback.textContent = "Don't click yet.";
-
         // Random delay between 2 and 5 seconds.
         const delay = 2000 + Math.random() * 3000;
-
         timer = setTimeout(function () {
           target.className = "ready";
           target.textContent = "Click now!";
           startTime = performance.now();
           state = "ready";
         }, delay);
-
       } else if (state === "waiting") {
         clearTimeout(timer);
         state = "idle";
@@ -84,15 +76,12 @@
       } else if (state === "ready") {
         const reactionTime = performance.now() - startTime;
         trial = trial + 1;
-
         const result = document.createElement("li");
         result.textContent =
           "Trial " + trial + ": " + Math.round(reactionTime) + " ms";
         results.appendChild(result);
-
         feedback.textContent =
           "Your reaction time: " + Math.round(reactionTime) + " milliseconds.";
-
         state = "idle";
         target.className = "";
         target.textContent = "Click for another trial";
