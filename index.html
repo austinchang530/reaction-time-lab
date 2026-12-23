@@ -15,6 +15,7 @@
       background: #f5f7fb;
       color: #172033;
     }
+
     #target {
       width: 100%;
       min-height: 220px;
@@ -27,76 +28,216 @@
       font-size: 24px;
       cursor: pointer;
     }
-    #target.waiting { background: #9f1239; }
-    #target.ready { background: #166534; }
-    li { margin: 8px 0; }
+
+    #target.waiting {
+      background: #9f1239;
+    }
+
+    #target.ready {
+      background: #166534;
+    }
+
+    #download {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      background: #1d4ed8;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    #download:disabled {
+      background: #64748b;
+      cursor: not-allowed;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #2563eb;
+      outline-offset: 4px;
+    }
+
+    li {
+      margin: 8px 0;
+    }
+
+    .note {
+      color: #475569;
+      font-size: 14px;
+      line-height: 1.6;
+    }
   </style>
 </head>
 
 <body>
   <h1>Reaction Time Lab</h1>
-  <p>Wait for the box to turn green and say “Click now!” Then click.</p>
+
+  <p>
+    Wait for the box to turn green and say “Click now!”
+    Then click.
+  </p>
+
   <p>Use the same device and input method throughout your trials.</p>
 
   <button id="target" type="button">Click to start</button>
-  <p id="feedback" aria-live="polite">Ready for your first trial?</p>
+
+  <p id="feedback" aria-live="polite">
+    Ready for your first trial?
+  </p>
 
   <h2>Your results</h2>
+
   <ol id="results"></ol>
 
+  <button id="download" type="button" disabled>
+    Download results (CSV)
+  </button>
+
+  <p class="note">
+    Download your results before refreshing or closing this page.
+    Results are stored temporarily in this tab and are not uploaded
+    to a server.
+  </p>
+
+  <p class="note">
+    This is an educational experiment, not a clinical assessment.
+    Device, screen, browser, and input delays affect measurements.
+  </p>
+
   <script>
+    // Find the page elements that the experiment uses.
     const target = document.getElementById("target");
     const feedback = document.getElementById("feedback");
     const results = document.getElementById("results");
+    const download = document.getElementById("download");
+
+    // Track the current trial and store completed results.
     let state = "idle";
     let timer;
     let startTime;
     let trial = 0;
+
+    const trialData = [];
+
+    // Handle starting a trial, clicking early, or responding to green.
     target.addEventListener("click", function () {
       if (state === "idle") {
         state = "waiting";
+
         target.className = "waiting";
         target.textContent = "Wait for green...";
         feedback.textContent = "Don't click yet.";
-        // Random delay between 2 and 5 seconds.
+        download.disabled = true;
+
+        // Wait a random amount of time between 2 and 5 seconds.
         const delay = 2000 + Math.random() * 3000;
+
         timer = setTimeout(function () {
           target.className = "ready";
           target.textContent = "Click now!";
+
           startTime = performance.now();
           state = "ready";
         }, delay);
+
       } else if (state === "waiting") {
+        // Cancel the scheduled signal if the user clicks too early.
         clearTimeout(timer);
+
         state = "idle";
         target.className = "";
         target.textContent = "Click to try again";
-        feedback.textContent = "Too early! This attempt was not scored.";
+
+        feedback.textContent =
+          "Too early! This attempt was not scored.";
+
+        download.disabled = trialData.length === 0;
 
       } else if (state === "ready") {
+        // Measure elapsed time since the green signal was requested.
         const reactionTime = performance.now() - startTime;
+        const roundedTime = Math.round(reactionTime);
+
         trial = trial + 1;
+
+        // Store the result for the CSV download.
+        trialData.push({
+          trial: trial,
+          reaction_time_ms: roundedTime
+        });
+
+        // Display the completed trial on the page.
         const result = document.createElement("li");
+
         result.textContent =
-          "Trial " + trial + ": " + Math.round(reactionTime) + " ms";
+          "Trial " + trial + ": " + roundedTime + " ms";
+
         results.appendChild(result);
+
         feedback.textContent =
-          "Your reaction time: " + Math.round(reactionTime) + " milliseconds.";
+          "Your reaction time: " + roundedTime + " milliseconds.";
+
         state = "idle";
         target.className = "";
         target.textContent = "Click for another trial";
+        download.disabled = false;
       }
     });
 
-    // Cancel a trial if the user switches tabs.
+    // Cancel an active trial if the user switches tabs.
     document.addEventListener("visibilitychange", function () {
       if (document.hidden && state !== "idle") {
         clearTimeout(timer);
+
         state = "idle";
         target.className = "";
         target.textContent = "Click to start";
-        feedback.textContent = "Trial cancelled because you left the tab.";
+
+        feedback.textContent =
+          "Trial cancelled because you left the tab.";
+
+        download.disabled = trialData.length === 0;
       }
+    });
+
+    // Download completed trials as a CSV file.
+    download.addEventListener("click", function () {
+      if (trialData.length === 0 || state !== "idle") {
+        return;
+      }
+
+      // First row contains the column names.
+      let csv = "trial,reaction_time_ms\n";
+
+      // Add one row for each completed trial.
+      for (const result of trialData) {
+        csv += result.trial + "," + result.reaction_time_ms + "\n";
+      }
+
+      // Create a temporary downloadable file.
+      const file = new Blob(
+        [csv],
+        { type: "text/csv;charset=utf-8;" }
+      );
+
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "reaction_times.csv";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      // Release the temporary file URL after starting the download.
+      setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 1000);
+
+      feedback.textContent =
+        "CSV download requested for " + trialData.length +
+        " completed trials.";
     });
   </script>
 </body>
